@@ -14,11 +14,11 @@ TOPIC = "SBC/3234303933314705002D0042/imu"
 CSV_FILE = "trayectoria_imu.csv"
 
 xs, ys = [], []
-latest = {"roll": 0.0, "pitch": 0.0}
+latest = {"roll": 0.0, "pitch": 0.0, "heading": 0.0}
 
 csv_f = open(CSV_FILE, mode="w", newline="", encoding="utf-8")
 writer = csv.writer(csv_f)
-writer.writerow(["timestamp", "x", "y", "ax", "ay", "roll", "pitch"])
+writer.writerow(["timestamp", "x", "y", "ax", "ay", "roll", "pitch", "heading"])
 
 
 def on_connect(client, userdata, flags, reason_code, properties=None):
@@ -35,8 +35,9 @@ def on_message(client, userdata, msg):
         ay = float(data.get("ay", 0.0))
         roll = float(data.get("roll", 0.0))
         pitch = float(data.get("pitch", 0.0))
+        heading = float(data.get("heading", 0.0))
 
-        # Reinicio automatico al pulsar SW1 en la placa
+        # Reinicio automatico al pulsar SW3 en la placa
         if xs and x == 0.0 and y == 0.0 and (xs[-1] != 0.0 or ys[-1] != 0.0):
             xs.clear()
             ys.clear()
@@ -45,8 +46,9 @@ def on_message(client, userdata, msg):
         ys.append(y)
         latest["roll"] = roll
         latest["pitch"] = pitch
+        latest["heading"] = heading
 
-        writer.writerow([datetime.now().isoformat(), x, y, ax, ay, roll, pitch])
+        writer.writerow([datetime.now().isoformat(), x, y, ax, ay, roll, pitch, heading])
         csv_f.flush()
     except Exception as e:
         print(f"Error leyendo JSON: {e}")
@@ -73,8 +75,8 @@ client.on_message = on_message
 client.connect(BROKER, PORT, 60)
 client.loop_start()
 
-# Crear figura con 2 paneles: izquierda = XY, derecha = Horizonte artificial
-fig, (ax_xy, ax_hor) = plt.subplots(1, 2, figsize=(13, 6))
+# Crear figura con 3 paneles: XY | Horizonte artificial | Brujula (Magnetometro)
+fig, (ax_xy, ax_hor, ax_comp) = plt.subplots(1, 3, figsize=(16, 5.5))
 fig.patch.set_facecolor("#18181b")
 
 # --- Panel 1: Trayectoria planar XY ---
@@ -125,10 +127,34 @@ ax_hor.plot([-0.35, -0.10, 0.0, 0.10, 0.35], [0.0, 0.0, -0.06, 0.0, 0.0],
             color="#facc15", linewidth=3)
 ax_hor.plot([0.0], [0.0], "o", color="#facc15", markersize=5)
 
+# --- Panel 3: Brujula (Magnetometro) ---
+ax_comp.set_facecolor("#18181b")
+ax_comp.set_xlim(-1.25, 1.25)
+ax_comp.set_ylim(-1.25, 1.25)
+ax_comp.set_aspect("equal")
+ax_comp.axis("off")
+
+ax_comp.add_patch(Circle((0, 0), radius=1.0, facecolor="#27272a", edgecolor="#e4e4e7", linewidth=3))
+for angle_deg in range(0, 360, 30):
+    rad = math.radians(angle_deg)
+    r_in = 0.85 if angle_deg % 90 == 0 else 0.92
+    ax_comp.plot([r_in * math.sin(rad), math.sin(rad)],
+                 [r_in * math.cos(rad), math.cos(rad)], color="#a1a1aa", linewidth=1.5)
+
+ax_comp.text(0.0, 0.72, "N", color="#ef4444", fontsize=14, fontweight="bold", ha="center", va="center")
+ax_comp.text(0.0, -0.72, "S", color="white", fontsize=12, fontweight="bold", ha="center", va="center")
+ax_comp.text(0.72, 0.0, "E", color="white", fontsize=12, fontweight="bold", ha="center", va="center")
+ax_comp.text(-0.72, 0.0, "W", color="white", fontsize=12, fontweight="bold", ha="center", va="center")
+
+needle_north, = ax_comp.plot([0, 0], [0, 0.6], color="#ef4444", linewidth=4)
+needle_south, = ax_comp.plot([0, 0], [0, -0.45], color="#e4e4e7", linewidth=3)
+ax_comp.plot([0.0], [0.0], "o", color="#facc15", markersize=7, zorder=5)
+
 
 def update(_frame):
     roll = latest["roll"]
     pitch = latest["pitch"]
+    heading = latest["heading"]
 
     # Actualizar horizonte artificial
     s_pts, g_pts = get_horizon_polygons(roll, pitch)
@@ -137,6 +163,17 @@ def update(_frame):
     horizon_line.set_data([s_pts[0, 0], s_pts[1, 0]], [s_pts[0, 1], s_pts[1, 1]])
     ax_hor.set_title(
         f"Horizonte Artificial\nRoll: {roll:.1f}° | Pitch: {pitch:.1f}°",
+        color="white", fontsize=12, pad=10
+    )
+
+    # Actualizar brujula (0° = Norte arriba, sentido horario)
+    h_rad = math.radians(heading)
+    nx, ny = 0.60 * math.sin(h_rad), 0.60 * math.cos(h_rad)
+    sx, sy = -0.45 * math.sin(h_rad), -0.45 * math.cos(h_rad)
+    needle_north.set_data([0, nx], [0, ny])
+    needle_south.set_data([0, sx], [0, sy])
+    ax_comp.set_title(
+        f"Brújula (Magnetómetro)\nHeading: {heading:.1f}°",
         color="white", fontsize=12, pad=10
     )
 
@@ -152,7 +189,7 @@ def update(_frame):
             color="white", fontsize=12, pad=10
         )
 
-    return line, head, sky_poly, ground_poly, horizon_line
+    return line, head, sky_poly, ground_poly, horizon_line, needle_north, needle_south
 
 
 ani = FuncAnimation(fig, update, interval=80, blit=False, cache_frame_data=False)
