@@ -81,8 +81,8 @@ fig.patch.set_facecolor("#18181b")
 
 # --- Panel 1: Trayectoria planar XY ---
 ax_xy.set_facecolor("#27272a")
-line, = ax_xy.plot([], [], "c.-", linewidth=1.5, markersize=4, label="Recorrido")
-head, = ax_xy.plot([], [], "ro", markersize=8, label="Posición actual")
+line, = ax_xy.plot([], [], "c.-", linewidth=1.5, markersize=4, label="Path")
+head, = ax_xy.plot([], [], "ro", markersize=8, label="Position")
 ax_xy.axhline(0, color="#71717a", linestyle="--", linewidth=0.8)
 ax_xy.axvline(0, color="#71717a", linestyle="--", linewidth=0.8)
 ax_xy.set_xlabel("X (cm)", color="white")
@@ -127,7 +127,7 @@ ax_hor.plot([-0.35, -0.10, 0.0, 0.10, 0.35], [0.0, 0.0, -0.06, 0.0, 0.0],
             color="#facc15", linewidth=3)
 ax_hor.plot([0.0], [0.0], "o", color="#facc15", markersize=5)
 
-# --- Panel 3: Brujula (Magnetometro) ---
+# --- Panel 3: Compas (Magnetometer) ---
 ax_comp.set_facecolor("#18181b")
 ax_comp.set_xlim(-1.25, 1.25)
 ax_comp.set_ylim(-1.25, 1.25)
@@ -162,7 +162,7 @@ def update(_frame):
     ground_poly.set_xy(g_pts)
     horizon_line.set_data([s_pts[0, 0], s_pts[1, 0]], [s_pts[0, 1], s_pts[1, 1]])
     ax_hor.set_title(
-        f"Horizonte Artificial\nRoll: {roll:.1f}° | Pitch: {pitch:.1f}°",
+        f"Horizon \nRoll: {roll:.1f}° | Pitch: {pitch:.1f}°",
         color="white", fontsize=12, pad=10
     )
 
@@ -173,7 +173,7 @@ def update(_frame):
     needle_north.set_data([0, nx], [0, ny])
     needle_south.set_data([0, sx], [0, sy])
     ax_comp.set_title(
-        f"Brújula (Magnetómetro)\nHeading: {heading:.1f}°",
+        f"Compas (Magnetometer)\nHeading: {heading:.1f}°",
         color="white", fontsize=12, pad=10
     )
 
@@ -185,7 +185,7 @@ def update(_frame):
         ax_xy.set_xlim(min(xs) - margin, max(xs) + margin)
         ax_xy.set_ylim(min(ys) - margin, max(ys) + margin)
         ax_xy.set_title(
-            f"Movimiento Planar 2D\nX: {xs[-1]:.2f} cm | Y: {ys[-1]:.2f} cm",
+            f"2D movement\nX: {xs[-1]:.2f} cm | Y: {ys[-1]:.2f} cm",
             color="white", fontsize=12, pad=10
         )
 
